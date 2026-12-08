@@ -1,0 +1,5 @@
+{
+  "name": "session-label-local",
+  "owner": { "name": "junh" },
+  "plugins": [{ "name": "session-label-band", "source": "./" }]
+}

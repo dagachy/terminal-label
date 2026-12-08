@@ -1,0 +1,27 @@
+{
+  "name": "session-label-band",
+  "version": "0.1.0",
+  "description": "프롬프트 위에 세션 이름을 색 배지로 표시 (색상 프리셋 + 사용자 지정 색)",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "preset": {
+      "type": "string",
+      "title": "배지 색상 프리셋",
+      "description": "배지 배경/글자 색 조합. Custom을 고르면 아래 bg, fg 값을 씁니다.",
+      "default": "Slate",
+      "options": ["Slate", "Deep Teal", "Muted Moss", "Dusty Plum", "Warm Umber", "Original Green", "Custom"]
+    },
+    "bg": {
+      "type": "string",
+      "title": "사용자 지정 배경색",
+      "description": "#RRGGBB 형식. preset이 Custom일 때만 사용.",
+      "default": "#1F2937"
+    },
+    "fg": {
+      "type": "string",
+      "title": "사용자 지정 글자색",
+      "description": "#RRGGBB 형식. preset이 Custom일 때만 사용.",
+      "default": "#F9FAFB"
+    }
+  }
+}
