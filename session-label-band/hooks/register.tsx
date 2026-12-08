@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { Engine, Register } from 'claude-code'
 
 import type { Palette } from '../types'
 
@@ -118,9 +118,67 @@ async function publish(
   )
 }
 
+// /clear는 세션 id를 바꾸고 세션 상태를 비운다. 지우기 직전의 이름과 색을 여기 들고 있다가
+// 새 세션 id가 잡히면 되돌려 쓴다. 프로세스가 끝나면 함께 사라지므로 세션 종료까지만 유지된다.
+let carried: { from: string; name: string; picked: string } | undefined
+
+// 들고 있던 이름과 색을 새 세션에 되돌린다. 아직 세션 id가 바뀌지 않았으면 false.
+async function restore($: Engine, palette: Palette): Promise<boolean> {
+  const kept = carried
+  if (!kept) {
+    return true
+  }
+  if ((await $.session.id()) === kept.from) {
+    return false
+  }
+  carried = undefined
+  // /clear 뒤에 사용자가 이미 새 이름을 정했으면 그쪽을 따른다.
+  // (상태가 /clear를 넘어 남아 있는 경우에도 라벨 파일은 새 세션 id로 다시 써야 한다.)
+  const current = (await read($, label)) || ''
+  if (current && current !== kept.name) {
+    return true
+  }
+  await update($, label, () => kept.name)
+  await update($, color, () => kept.picked)
+  await publish($, paletteFor(kept.picked, palette), kept.name)
+  // 탭 제목과 프롬프트 바 색도 /clear로 지워지므로 다시 건다.
+  void $.command.run({ command: 'rename', args: kept.name }).catch(() => {})
+  if (kept.picked in COLORS) {
+    void $.command.run({ command: 'color', args: kept.picked }).catch(() => {})
+  }
+  return true
+}
+
 export const register: Register = (on, options) => {
   const opts = options as Options
   const palette = paletteOf(opts)
+
+  // /clear: 이름과 색을 들어 두고, 새 세션 id가 잡히는 대로 되돌린다.
+  // /clear 뒤에는 session.start가 다시 오지 않으므로 타이머로 확인한다.
+  on('session.end', async ($, e, next) => {
+    try {
+      const name = e.reason === 'clear' ? (await read($, label)) || '' : ''
+      if (name) {
+        carried = { from: e.sessionId, name, picked: (await read($, color)) || '' }
+        let tries = 0
+        const timer = $.clock.every(300, () => {
+          tries += 1
+          restore($, palette).then(
+            done => {
+              if (done || tries >= 100) {
+                timer.cancel()
+              }
+            },
+            () => {},
+          )
+        })
+      }
+    } catch {
+      // 이름을 못 들어 두어도 /clear는 그대로 진행한다.
+    }
+
+    return next(e)
+  })
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -135,6 +193,8 @@ export const register: Register = (on, options) => {
   // 슬래시 명령과 사용자가 직접 치지 않은 프롬프트(알림 등)는 이름으로 쓰지 않는다.
   on('prompt.submit', async ($, e, next) => {
     try {
+      // 타이머보다 프롬프트가 먼저 오면 여기서 되돌린다 (첫 프롬프트가 이름이 되지 않도록).
+      await restore($, palette)
       if (!e.command && !e.isMeta) {
         await update($, label, cur => cur || e.text.trim().slice(0, NAME_MAX))
       }
@@ -163,6 +223,8 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'session-label' }, async ($, e) => {
     const { name, picked } = parseLabel(e.args)
+    // 사용자가 직접 바꾸면 /clear 전 이름은 버린다.
+    carried = undefined
     await update($, label, () => name)
     // 색 낱말이 없으면 이 세션에 이미 정한 색을 그대로 둔다. 이름을 지우면 색도 지운다.
     await update($, color, cur => (name ? picked || cur : ''))
