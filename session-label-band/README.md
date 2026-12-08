@@ -9,5 +9,6 @@
 - 색을 붙이지 않으면 이 세션에 정한 색을 유지하고, 한 번도 정하지 않았으면 설정의 프리셋을 씁니다.
 - 프리셋: 설정의 `preset`에서 6개 중 선택, 또는 `Custom`으로 `bg`/`fg`에 #RRGGBB 값 입력
 - `/session-label`은 기본 `/rename`과 `/color`도 함께 실행해 프롬프트 바와 탭 제목을 맞춥니다.
+- `/clear`를 해도 이름과 색을 유지합니다. 새 세션 id로 라벨 파일을 다시 쓰고 `/rename`과 `/color`도 다시 겁니다. Claude Code를 종료하면 유지되지 않습니다.
 
 배지를 그리려면 상태줄 스크립트에 `session_badge`가 있어야 합니다. 상위 폴더의 `statusline/statusline.py`와 README를 참고하세요.

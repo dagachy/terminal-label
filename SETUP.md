@@ -28,7 +28,7 @@
 - 이미 상태줄(`statusLine`)이 설정되어 있으면 사용자에게 묻지 않고 교체하지 않습니다.
 - 파일을 덮어쓰기 전에는 백업을 만듭니다.
 - 조직 보안 플러그인(`cc-plugin-sec-default`)이나 관리 설정을 우회하려 하지 않습니다. 아래 "알려진 제약"을 참고하세요.
-- 이 폴더에서 git 커밋이나 푸시를 하지 않습니다. `session-label-band`의 origin은 원래 PC의 로컬 경로라서 여기서는 닿지 않습니다.
+- 이 폴더에서 git 커밋이나 푸시를 하지 않습니다. 이 폴더 전체가 하나의 git 저장소이고, origin은 원래 PC의 로컬 경로(`C:\git_repos\terminal-label.git`)라서 여기서는 닿지 않습니다.
 - 상태줄은 터미널 화면에만 그려지므로 에이전트가 직접 볼 수 없습니다. 화면 확인은 사용자에게 요청합니다.
 
 ## 0단계: 사전 확인
@@ -97,7 +97,7 @@ echo '{"transcript_path":"C:/x/projects/p/a.jsonl","session_id":"none","session_
    claude plugin validate "<폴더>/session-label-band"
    ```
 
-   `hooks/hooks.json` 항목에 `./register.tsx hooks: session.start, prompt.submit, classic.UserPromptSubmit, command.run{command=session-label}, turn.complete`가 나오면 정상입니다. 작성자 정보, LICENSE, 아이콘에 대한 경고는 무시해도 됩니다.
+   `hooks/hooks.json` 항목에 `./register.tsx hooks: session.end, session.start, prompt.submit, classic.UserPromptSubmit, command.run{command=session-label}, turn.complete`가 나오면 정상입니다. 작성자 정보, LICENSE, 아이콘에 대한 경고는 무시해도 됩니다.
 
 2. 폴더를 마켓플레이스로 등록하고 user 범위로 설치합니다.
 
@@ -116,8 +116,9 @@ echo '{"transcript_path":"C:/x/projects/p/a.jsonl","session_id":"none","session_
 
 1. `/session-label 서버작업 레드`를 실행한다. 응답이 `세션 이름: 서버작업 (색: red)`인지 본다.
 2. 2초 안에 배지가 "서버작업", 빨간 배경으로 바뀌는지 본다.
+3. `/clear`를 실행하고, 몇 초 안에 배지가 다시 "서버작업", 빨간 배경으로 나오는지 본다.
 
-에이전트가 직접 확인할 수 있는 것: `<설정 폴더>/session-labels/` 아래에 그 세션 id 이름의 json이 생기고 내용이 `{"name":"서버작업","bg":"#DC2626","fg":"#FFFFFF"}`인지 봅니다.
+에이전트가 직접 확인할 수 있는 것: `<설정 폴더>/session-labels/` 아래에 그 세션 id 이름의 json이 생기고 내용이 `{"name":"서버작업","bg":"#DC2626","fg":"#FFFFFF"}`인지 봅니다. `/clear` 뒤에는 같은 내용의 json이 새 세션 id 이름으로 하나 더 생깁니다.
 
 ## 사용법 (사용자에게 알려 줄 내용)
 
@@ -132,12 +133,15 @@ echo '{"transcript_path":"C:/x/projects/p/a.jsonl","session_id":"none","session_
 
 쓸 수 있는 색은 red, blue, green, yellow, purple, orange, pink, cyan과 `#RRGGBB`입니다. 한글 이름(레드/빨강, 블루/파랑, 그린/초록, 옐로/노랑, 퍼플/보라, 오렌지/주황, 핑크/분홍, 시안/청록/하늘)도 인식합니다. mod 없이 1단계만 설치했다면 `/rename <이름>`으로 기본 색 배지만 씁니다.
 
+`/clear`를 해도 이름과 색은 그대로 남습니다. 새 이름을 쓰려면 `/clear` 뒤에 `/session-label`을 다시 실행합니다. Claude Code를 종료하면 유지되지 않습니다.
+
 ## 알려진 제약
 
 - **`classic.UserPromptSubmit hook was skipped` 알림.** `cc-plugin-sec-default`가 mod보다 먼저 실행되면서 이 훅을 건너뛰는 환경이 있습니다. 정상 동작이며 고칠 필요가 없습니다. 이름과 라벨 파일은 `prompt.submit` 훅에서 처리하므로 배지에는 영향이 없고, 탭 제목 갱신만 빠집니다. 이 플러그인을 끄거나 우회하지 않습니다.
 - **탭 제목과 프롬프트 바.** mod는 `/session-label` 실행 시 기본 `/rename`과 `/color`도 호출합니다. 이 호출이 받아들여지는지는 원래 PC에서도 따로 확인하지 않았습니다. 거절되어도 배지는 동작합니다.
 - **갱신 주기.** `refreshInterval` 2초는 세션마다 2초에 한 번 상태줄 스크립트를 실행합니다. 부담되면 값을 키웁니다. 이 키를 빼면 배지는 다음 응답이 올 때에야 바뀝니다.
-- **라벨 파일 정리.** `<설정 폴더>/session-labels/`의 json은 자동으로 지워지지 않습니다.
+- **`/clear` 뒤 유지.** `/clear`는 세션 id를 바꾸므로 mod가 이름과 색을 메모리에 들어 두었다가 새 세션에 되돌립니다. 되돌리는 데 0.3초에서 몇 초가 걸릴 수 있고, 30초 안에 새 세션 id가 잡히지 않으면 다음 프롬프트를 보낼 때 되돌립니다. Claude Code를 종료했다가 다시 열면 유지되지 않습니다.
+- **라벨 파일 정리.** `<설정 폴더>/session-labels/`의 json은 자동으로 지워지지 않습니다. `/clear`마다 새 파일이 하나씩 생깁니다.
 - **Windows 이외.** mod는 설정 폴더를 `CLAUDE_CONFIG_DIR`, `USERPROFILE`, `HOME` 순으로 찾으므로 macOS와 Linux에서도 동작하도록 되어 있지만, 원래 PC(Windows 11)에서만 확인했습니다.
 
 ## 문제 해결
@@ -149,6 +153,7 @@ echo '{"transcript_path":"C:/x/projects/p/a.jsonl","session_id":"none","session_
 | 한글 이름이 깨진다 | `command`에 `-X utf8`이 있는지 봅니다. |
 | `/session-label`이 없는 명령이라고 나온다 | `claude plugin list`로 설치와 enabled 여부를 보고, `/reload-plugins`나 새 세션을 시도합니다. |
 | 명령은 되는데 배지가 안 바뀐다 | `<설정 폴더>/session-labels/<세션 id>.json`이 생겼는지 봅니다. 없으면 `claude --debug`로 세션을 열어 로그에서 `session-label-band`가 들어간 줄을 찾습니다. 있으면 상태줄 쪽(1단계) 문제입니다. |
+| `/clear` 뒤에 배지가 사라지거나 첫 프롬프트가 이름이 된다 | `claude plugin validate` 출력의 훅 목록에 `session.end`가 있는지 봅니다. 없으면 폴더가 옛 사본입니다. 있으면 `claude --debug` 로그에서 `session-label-band` 줄을 찾습니다. |
 | 배지가 늦게 바뀐다 | `statusLine.refreshInterval`이 들어갔는지 봅니다. |
 | `claude plugin validate`가 실패한다 | Claude Code 버전을 올린 뒤 다시 시도합니다. |
 
