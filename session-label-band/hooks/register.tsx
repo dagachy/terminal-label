@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Engine, Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { Palette } from '../types'
 
@@ -118,12 +118,32 @@ async function publish(
   )
 }
 
+// 탭 제목과 프롬프트 바 색을 기본 /rename, /color로 맞춘다.
+// $.command.run은 턴이 기다리는 훅(command.run, prompt.submit) 안에서 부르면 거절되므로
+// 타이머로 훅 밖에서 부른다. 거절되면 몇 번 더 시도하고, 끝내 안 되면 배지만 바뀐다.
+function applyBuiltin($: EngineInterface, name: string, picked: string, tries = 0): void {
+  $.clock.after(tries ? 500 : 50, () => {
+    const jobs: Promise<unknown>[] = []
+    if (name) {
+      jobs.push($.command.run({ command: 'rename', args: name }))
+    }
+    if (picked in COLORS) {
+      jobs.push($.command.run({ command: 'color', args: picked }))
+    }
+    Promise.all(jobs).catch(() => {
+      if (tries < 5) {
+        applyBuiltin($, name, picked, tries + 1)
+      }
+    })
+  })
+}
+
 // /clear는 세션 id를 바꾸고 세션 상태를 비운다. 지우기 직전의 이름과 색을 여기 들고 있다가
 // 새 세션 id가 잡히면 되돌려 쓴다. 프로세스가 끝나면 함께 사라지므로 세션 종료까지만 유지된다.
 let carried: { from: string; name: string; picked: string } | undefined
 
 // 들고 있던 이름과 색을 새 세션에 되돌린다. 아직 세션 id가 바뀌지 않았으면 false.
-async function restore($: Engine, palette: Palette): Promise<boolean> {
+async function restore($: EngineInterface, palette: Palette): Promise<boolean> {
   const kept = carried
   if (!kept) {
     return true
@@ -142,10 +162,7 @@ async function restore($: Engine, palette: Palette): Promise<boolean> {
   await update($, color, () => kept.picked)
   await publish($, paletteFor(kept.picked, palette), kept.name)
   // 탭 제목과 프롬프트 바 색도 /clear로 지워지므로 다시 건다.
-  void $.command.run({ command: 'rename', args: kept.name }).catch(() => {})
-  if (kept.picked in COLORS) {
-    void $.command.run({ command: 'color', args: kept.picked }).catch(() => {})
-  }
+  applyBuiltin($, kept.name, kept.picked)
   return true
 }
 
@@ -236,13 +253,7 @@ export const register: Register = (on, options) => {
     }
 
     // 탭 제목과 프롬프트 바도 바로 바뀌도록 기본 /rename, /color를 함께 실행한다.
-    // (세션이 한가해지면 실행된다. 거절되면 배지만 바뀐다.)
-    if (name) {
-      void $.command.run({ command: 'rename', args: name }).catch(() => {})
-    }
-    if (picked in COLORS) {
-      void $.command.run({ command: 'color', args: picked }).catch(() => {})
-    }
+    applyBuiltin($, name, picked)
 
     return {
       text: name
