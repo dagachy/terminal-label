@@ -6,7 +6,7 @@
 
 ## 예시 화면
 
-아래 화면은 실제 상태줄 스크립트(`statusline/session_badge.py`)가 출력하는 배지를 그대로 넣어 만든 예시입니다.
+아래 화면은 Windows Terminal에서 Claude Code를 실행한 모습을 재현한 예시입니다. 배지는 실제 상태줄 스크립트(`statusline/session_badge.py`)가 출력한 그대로이고, 프롬프트 상하단 선은 `/color`로 정해지는 세션 색을 따릅니다.
 
 ### 1. `/session-label`로 이름과 색 정하기
 
