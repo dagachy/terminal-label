@@ -9,7 +9,11 @@ import json
 import sys
 import time
 
-from tg_lib import fmt_k, last_turn, load_config, log_error, read_hook_input
+try:
+    from tg_lib import fmt_k, last_turn, load_config, log_error, read_hook_input
+except ImportError:
+    # token-guard가 없는 PC에서도 실행되도록 배지만 그린다.
+    fmt_k = last_turn = load_config = log_error = read_hook_input = None
 
 
 def render(cfg, transcript_path, now=None):
@@ -69,8 +73,12 @@ def session_badge(transcript_path, session_id, session_name=None):
 
 
 def main():
-    data = read_hook_input()
-    text = render(load_config(), data.get("transcript_path"))
+    if read_hook_input is None:
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
+        text = ""
+    else:
+        data = read_hook_input()
+        text = render(load_config(), data.get("transcript_path"))
     badge = session_badge(data.get("transcript_path"), data.get("session_id"), data.get("session_name"))
     out = "\n".join(part for part in (badge, text) if part)
     if out:
@@ -81,5 +89,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        log_error("statusline", exc)
+        if log_error is not None:
+            log_error("statusline", exc)
     sys.exit(0)

@@ -108,10 +108,9 @@ mod의 배지 색 프리셋은 `session-label-band/.claude-plugin/plugin.json`�
 |---|---|
 | `session-label-band/` | mod 본체 (Claude Code 플러그인, 훅과 설정) |
 | `statusline/session_badge.py` | 배지만 그리는 독립 상태줄 스크립트 |
-| `statusline/statusline.py` | token-guard 상태줄에 배지를 얹은 버전 |
+| `statusline/statusline.py` | token-guard가 있으면 token-guard 정보와 배지를 함께, 없으면 배지만 그리는 상태줄 스크립트 |
 | `docs/images/` | 이 README의 예시 화면 |
 | `SETUP.md` | AI 에이전트가 다른 PC에 설치할 때 읽는 안내 |
-| `HANDOFF.md` | 작업 인수인계 메모 |
 
 ## 알려진 제약
 
